@@ -1,6 +1,6 @@
 [package]
 name = "iot-guard"
-version = "0.0.0"
+version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
 description = "Spots a device in the home that starts scanning, flooding or contacting far more addresses than it usually does, and reports it over USP."
