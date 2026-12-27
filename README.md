@@ -170,5 +170,7 @@ rdkb/bundle.sh out/iot-guard-aarch64-unknown-linux-musl arm64 iot-guard.tar
   `DeviceBlocked!` says it failed.
 - Blocking is by MAC address. A phone that uses a random address comes
   back as a new device.
+- RDK-B does not start apps again after a reboot. Until the ISP's
+  management system sets the app `Active`, nothing is watched.
 - Settings are kept in the container. On a gateway that replaces it on an
   update, point `IOT_GUARD_STATE` at storage that outlives it.
