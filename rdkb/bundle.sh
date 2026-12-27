@@ -1,10 +1,12 @@
 #!/bin/sh
-# Makes the package RDK-B installs: a tar of an OCI bundle, config.json and
-# rootfs at its top level. RDK-B's software module manager (dsm) fetches it
-# over HTTP and runs it with Dobby. It pulls nothing from a registry, and an
-# install passes the app no settings, so the settings are in config.json.
+# Makes a tar of an OCI bundle, config.json and rootfs at its top level.
+# RDK-B's software module manager (dsm) installs nothing else: it fetches
+# the tar over HTTP and runs it with Dobby, and passes the app no settings,
+# so the settings are in config.json. swmodd, of the iopsys stack on
+# OpenWrt, installs the same tar, and with it the bundle's choice of
+# network: this one shares the gateway's.
 #
-#   rdkb/bundle.sh <static binary> <arm64|arm> <output.tar> [NAME=value ...]
+#   rdkb/bundle.sh <static binary> <arm64|arm|amd64> <output.tar> [NAME=value ...]
 #
 # Each NAME=value sets one of the app's settings in the bundle, replacing
 # the default config.json gives it.
@@ -12,11 +14,11 @@
 # Needs jq and GNU tar.
 set -eu
 
-bin=${1:?usage: bundle.sh <binary> <arm64|arm> <output.tar>}
-arch=${2:?usage: bundle.sh <binary> <arm64|arm> <output.tar>}
-out=${3:?usage: bundle.sh <binary> <arm64|arm> <output.tar>}
+bin=${1:?usage: bundle.sh <binary> <arm64|arm|amd64> <output.tar>}
+arch=${2:?usage: bundle.sh <binary> <arm64|arm|amd64> <output.tar>}
+out=${3:?usage: bundle.sh <binary> <arm64|arm|amd64> <output.tar>}
 shift 3
-case $arch in arm64 | arm) ;; *) echo "bundle.sh: arch is arm64 or arm" >&2 && exit 2 ;; esac
+case $arch in arm64 | arm | amd64) ;; *) echo "bundle.sh: arch is arm64, arm or amd64" >&2 && exit 2 ;; esac
 
 config=$(dirname "$0")/config.json
 work=$(mktemp -d)

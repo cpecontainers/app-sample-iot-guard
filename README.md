@@ -1,174 +1,174 @@
-# app-template
+# app-sample-iot-guard
 
-A starting point for an app that runs on a broadband gateway.
+A sample app from [cpecontainers](https://github.com/cpecontainers) that
+runs on the home gateway and spots a device in the home that starts to
+behave as an infected one does. It tells the ISP over USP and, if the
+ISP's policy allows it, blocks the device.
 
-It holds everything around the app and almost no app: a static build
-for four architectures, an image that contains only the binary, a size
-budget that CI enforces, signed releases, a manifest, and a procedure
-for proving an install on real gateway firmware. The code is a
-heartbeat of about a hundred lines, there so that all of that can be
-seen working before the first line of a real app is written.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/response-dark.png">
+  <img src="docs/images/response-light.png" alt="An infected camera scans the internet through the home gateway. IoT guard on the gateway sends an anomaly event to the ISP's management system, which notifies the subscriber. The subscriber asks for the camera to be blocked, and the management system blocks it on the gateway. With the AutoBlock policy on, the gateway blocks it first and tells the ISP.">
+</picture>
 
-[app-sample-probe](https://github.com/cpecontainers/app-sample-probe) is an app built from
-this template.
+It looks at who each device contacts and how often. It does not look
+inside the traffic, so encryption makes no difference, and a device that
+never does a DNS lookup is seen like any other.
 
-## The space an app gets
+It is built from the
+[cpecontainers app template](https://github.com/cpecontainers/app-template)
+on the [usp](https://github.com/cpecontainers/usp) library.
 
-A gateway is a networking appliance with a little room left over. Plan
-for an app container of about 16 MB of memory and a few megabytes of
-disk for everything in it; some gateways give no more. The gateway's
-total memory is not the number that matters.
+## What it looks for
 
-The heartbeat, measured, is the floor an app starts from:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/anomalies-dark.png">
+  <img src="docs/images/anomalies-light.png" alt="Normal: a few addresses the device uses every day. Scan: 100 addresses on one port. Fan-out: 300 addresses, and four times the device's own peak. Flood: 1,000 connections to one address. All in a minute.">
+</picture>
 
-| | |
+- Web ports are left out of Scan, because one page can load from dozens
+  of addresses.
+- DNS is left out of Flood, because a gateway sees a connection for every
+  query.
+- A Fan-out is measured against the device's own peak, so a computer that
+  shares files all day is not reported for it.
+
+## Using it
+
+A Controller subscribes to the events of
+`Device.X_CPECONTAINERS-IO_IoTGuard.`:
+
+| Event | When |
 |---|---|
-| Binary, armv7 | 364 KB |
-| Binary, aarch64 | 351 KB |
-| Binary, mips64 | 517 KB |
-| Binary, x86_64 and the image | 380 KB |
-| Resident memory, running on prplOS 5.2.1 | 344 KB |
-| Processes and threads | 1 |
-| Writes to storage | none |
+| `Anomaly!` | A device passes a limit. Sent once, at that moment |
+| `AnomalyEnded!` | Two windows have passed without it |
+| `DeviceBlocked!` | The app blocked a device, or could not. `Outcome` says which |
+| `DeviceReleased!` | A block ended: `Expired`, `NeverBlock` or `Policy` |
 
-Three choices keep an app near it:
+An `Anomaly!`, as it reached a message broker from the RDK-B gateway in
+[compatibility.yaml](compatibility.yaml):
 
-- **One static binary in an empty image.** No shell, no libc, no base
-  layer. What the image holds is what the gateway stores and loads.
-- **No TLS library.** One is about a megabyte. The heartbeat reports
-  over plain HTTP; add TLS when the app needs it and state what it
-  cost.
-- **Bounded everything.** A fixed number of sockets and buffers, totals
-  and not samples, nothing kept that grows.
-
-## Run it
-
-```bash
-cargo run -- --once
-APP_INTERVAL_SECONDS=5 APP_COLLECTOR_URL=http://collector.example/reports cargo run
+```
+Type          Scan
+MACAddress    02:00:00:00:00:10
+IPAddress     10.0.0.104
+HostName      front-doorbell
+Protocol      TCP
+Port          23
+Address
+Destinations  100
+Connections   192
+Examples      198.18.0.41,198.18.0.68,198.18.0.124
+Devices       1
+StartTime     2026-12-27T15:30:05Z
 ```
 
-Settings are environment variables, because that is the one channel
-every software module runtime gives an app at install.
+`Devices` is how many devices in this home are doing the same thing. That
+many homes are doing it at once is for the ISP to see.
+
+### Settings
+
+Set over USP and kept across restarts.
+
+| Parameter | Default | |
+|---|---|---|
+| `Enable` | `true` | |
+| `Window` | 60 | Seconds counted together |
+| `ScanThreshold` | 100 | Addresses on one port |
+| `FanOutThreshold` | 300 | Addresses on any port |
+| `FloodThreshold` | 1000 | Connections to one address |
+| `AutoBlock` | `false` | Whether the app may block a device by itself |
+| `AutoBlockTypes` | `Scan,Flood` | For which anomalies |
+| `AutoBlockSeconds` | 3600 | For how long, from 60. 0 is until the ISP ends it |
+| `NeverBlock` | | MAC addresses never to block, separated by commas |
+
+### Blocking
+
+With `AutoBlock` off, which is the default, the app changes nothing on
+the gateway. The ISP can still block the device itself, by writing the
+same table the app would.
+
+With it on, the app adds a row for the device's MAC address to the
+gateway's own access control: `Device.Hosts.AccessControl.`, or on RDK-B
+its parental control. The device loses the internet and keeps the home
+network. The app only ever removes rows it made.
+
+A wrong guess can cut off a doorbell or an alarm. Before turning it on,
+put devices that must stay online in `NeverBlock`. Listing a device that
+is blocked releases it, and so does turning `AutoBlock` off or stopping
+the app.
+
+### What it shows
+
+`Device.{i}.` has each device's counts for the last window and its peak.
+`Anomaly.{i}.` keeps the last 20 anomalies, and `Block.{i}.` lists what is
+blocked now. `SourceStatus` is `Enabled` when connections can be seen, and
+otherwise says what is missing.
+
+## What it needs from the gateway
+
+The app reads the gateway's connection table. Connections the hardware
+has taken over are in it too, since the first packet of each goes through
+the kernel. How it gets to the table differs:
+
+| | prplOS 5.2.1 | OpenWrt 24.10, iopsys stack | RDK-B 2026Q1 |
+|---|---|---|---|
+| How the table is read | The gateway's `RetrieveFlows()` command, over USP | `/proc/net/nf_conntrack` | `/proc/net/nf_conntrack` |
+| The app's network | Its own | The gateway's | The gateway's |
+| Added privileges | None | None | None |
+| Installed as | The image | `iot-guard-bundle-amd64.tar` | `iot-guard-rdkb-arm64.tar` or `-armv7.tar` |
+
+Everywhere it needs the USP Broker's two sockets. On prplOS the install
+asks for them:
+
+```
+Device.SoftwareModules.InstallDU(
+  URL="docker://ghcr.io/cpecontainers/app-sample-iot-guard:<version>-amd64",
+  UUID="...",
+  ExecutionEnvRef="generic",
+  HostObject=[{Source="/var/run/usp", Destination="/run/usp", Options="type=mount,bind,create=dir"}])
+```
+
+On OpenWrt install the tar and not the image: swmodd gives an image a
+network of its own, where the app sees nothing and says so. A tar brings
+its own `config.json`, which decides its network and privileges, so
+install only one you trust.
 
 | Variable | Sets | Default |
 |---|---|---|
-| `APP_INTERVAL_SECONDS` | Time between heartbeats | 60 |
-| `APP_COLLECTOR_URL` | `http://` URL each heartbeat is posted to | none |
+| `IOT_GUARD_SOURCE` | `query`, `table` or `auto` | `auto` |
+| `IOT_GUARD_QUERY_OBJECT` | The object with `RetrieveFlows()`, where a vendor has renamed it | prplOS's |
+| `IOT_GUARD_STATE` | Where the settings are kept | `/var/lib/iot-guard/settings` |
 
-Each heartbeat is one line on stdout and, with a collector, one POST:
-
-```json
-{"app":"app","version":"0.0.0","time":1796938963,"count":1}
-```
-
-On a gateway stdout usually goes nowhere, so the POST is the only sign
-of life anyone outside can see. An app needs one.
-
-## Start an app from it
-
-Use this repository as a template, or copy it:
+## Build
 
 ```bash
-git clone --depth 1 https://github.com/cpecontainers/app-template app-uptime
-cd app-uptime
-rm -rf .git && git init
-sh scripts/rename.sh uptime "Reports how long the gateway has been up"
+cargo test
+docker build --target binaries -o out .
+rdkb/bundle.sh out/iot-guard-aarch64-unknown-linux-musl arm64 iot-guard.tar
 ```
-
-Then:
-
-1. Read [AGENTS.md](AGENTS.md). It is one page, for a person or a coding
-   agent: what a gateway does not give an app, and what the app must do
-   about it.
-2. Replace the heartbeat in `src/main.rs` with the app. `src/report.rs`,
-   the HTTP POST, is worth keeping.
-3. Give `rdkb/config.json` what the app needs on RDK-B: its settings
-   and their defaults in `env`, and the mounts. It shares the gateway's
-   network and resolver as it stands; a USP Service also needs the
-   Broker's sockets, `/var/run/usp`, bound in.
-4. Set the app's size budget in `app.yaml` and
-   `.github/workflows/ci.yml`. Raise it deliberately, with the reason.
-5. Run `sh scripts/check-app.sh`. It looks for what is left of the
-   template, then runs the app with no settings, bad settings, a host
-   that does not answer and a collector that is down.
-6. Run `python3 scripts/run-on-gateway.py prplos`, which installs the app
-   on emulated firmware. [docs/testing.md](docs/testing.md) is the same
-   test by hand.
-
-Name the repository for what it is. In the cpecontainers organisation a
-sample app is `app-sample-<name>` and a maintained app is
-`app-<name>`; `app-template` is this repository and no app takes that
-name. The image is published under the repository's name, so the two
-never differ. Repositories elsewhere are named as their owners like.
-
-`app.yaml` says what the app is, what it ships and what it needs from a
-gateway. List what it needs under `spec.requires`, by the names in the
-index's [features.yaml](https://github.com/cpecontainers/index/blob/main/features.yaml),
-each as required or optional, with what the app does without it. The
-catalogue shows each with its description, and
-[cpecontainers.io/features](https://cpecontainers.io/features/) lists
-them all with how a gateway provides each. A need no name covers is
-added there by pull request, not invented in one app.
-
-[docs/gateways.md](docs/gateways.md) is what a gateway gives an app and
-what it withholds without saying so. Read it before the first install:
-on each firmware it describes, a mistake can end with the app reported
-as running and doing nothing.
-
-## Releases
-
-Merging the Release PR tags the version and publishes, from the release
-workflow: static binaries for armv7, aarch64, x86_64 and mips64 with
-`SHA256SUMS` and a build provenance attestation each, and an image for
-the same four architectures at `ghcr.io/<owner>/<repo>:<version>`,
-signed with cosign's keyless signing. `image.txt` on the release gives
-the image by digest.
-
-Each architecture's image is also tagged by itself, `<version>-amd64`,
-`<version>-arm64`, `<version>-armv7` and `<version>-mips64`, for gateways whose puller
-cannot read a multi-architecture image. `images-by-architecture.txt` on
-the release lists them by digest, and each is signed.
-
-Two settings belong to the repository's owner:
-
-- The Release PR is opened by the workflow. Allow it under Settings,
-  Actions, General, "Allow GitHub Actions to create and approve pull
-  requests", for the organisation and the repository. Without it the
-  release workflow fails on its first run.
-- A new package on `ghcr.io` starts private. Make it public in the
-  package's settings after the first release.
-
-RDK-B pulls no image. Its software module manager fetches a tar of an
-OCI bundle over HTTP and runs it with Dobby, so each release also
-carries `<name>-rdkb-arm64.tar` and `<name>-rdkb-armv7.tar`, around the
-same binaries and in the same sums and attestations. An install passes
-an app no settings on RDK-B; they are in the bundle. To change one,
-make a bundle around the released binary:
-
-```bash
-rdkb/bundle.sh app-aarch64-unknown-linux-musl arm64 app.tar \
-  APP_COLLECTOR_URL=http://collector.example/reports
-```
-
-Serve it over HTTP from a host whose name has a dot in it, and install
-it by URL with `ExecutionEnvRef="default"`.
-
-No gateway we know of checks a signature at install. The signatures are
-for whoever serves the package to the gateway to check first.
-
-This repository publishes no releases of its own; its release workflow
-is switched off here and runs in the repositories made from it.
 
 ## Limitations
 
-- `http://` collectors only, and no credentials.
-- Settings are read at start. Changing one is a reinstall or a restart.
-- The heartbeat has run on prplOS 5.2.1 (x86-64, emulated) and, from
-  its bundles, on RDK-B 2026Q1 (64-bit Arm, emulated). The gateway
-  notes also cover OpenWrt, from runs of
-  [app-sample-probe](https://github.com/cpecontainers/app-sample-probe). Nothing here says
-  anything runs on other firmware, or on hardware.
-- The RDK-B bundles have run on the 64-bit Arm reference image only,
-  the armv7 one as a 32-bit process on its 64-bit kernel. Neither has
-  run on a 32-bit gateway.
+- It is a sample and not a security product. It has no list of known bad
+  addresses, and it does not recognise a particular infection.
+- A slow scan, under the limit in every window, is not seen. Neither is
+  one device in the home attacking another, which the gateway's switch
+  carries without the kernel.
+- A device behind another router in the home counts as that router.
+- The table is read every three seconds, and a short connection that comes
+  and goes between two readings is missed. In a flood of thousands of
+  connections a second the counts are "at least".
+- On prplOS one answer holds 900 connections, so past 900 TCP or 900 UDP
+  connections in the home the app sees a part of them. A flood is still
+  seen. Another device's scan at the same moment may not be.
+- A device that has just joined is counted once the gateway's host table
+  has it and the app has read it, up to 30 seconds later.
+- On a gateway without `Device.Hosts.`, devices come from the ARP table:
+  IPv4 only and without names.
+- prplOS takes one access control row for each MAC address. Where the ISP
+  already has one for a device, the app cannot add its own, and
+  `DeviceBlocked!` says it failed.
+- Blocking is by MAC address. A phone that uses a random address comes
+  back as a new device.
+- Settings are kept in the container. On a gateway that replaces it on an
+  update, point `IOT_GUARD_STATE` at storage that outlives it.

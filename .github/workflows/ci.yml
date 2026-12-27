@@ -49,6 +49,7 @@ jobs:
           done
       - name: RDK-B bundles
         run: |
-          rdkb/bundle.sh out/app-aarch64-unknown-linux-musl arm64 app-rdkb-arm64.tar
-          rdkb/bundle.sh out/app-armv7-unknown-linux-musleabihf arm app-rdkb-armv7.tar
-          tar -tvf app-rdkb-arm64.tar
+          rdkb/bundle.sh out/iot-guard-aarch64-unknown-linux-musl arm64 iot-guard-rdkb-arm64.tar
+          rdkb/bundle.sh out/iot-guard-armv7-unknown-linux-musleabihf arm iot-guard-rdkb-armv7.tar
+          rdkb/bundle.sh out/iot-guard-x86_64-unknown-linux-musl amd64 iot-guard-bundle-amd64.tar
+          tar -tvf iot-guard-rdkb-arm64.tar
