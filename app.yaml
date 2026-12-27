@@ -3,15 +3,16 @@
 apiVersion: cpecontainers.io/v1alpha1
 kind: Application
 metadata:
-  name: app
-  displayName: App
+  name: iot-guard
+  displayName: IoT guard
   license: Apache-2.0
-  description: A heartbeat. Replace with one sentence saying what the app does.
+  description: "Spots a device in the home that starts scanning, flooding or contacting far more addresses than it usually does, and reports it over USP. Blocks it when the ISP's policy says so."
 spec:
   capability:
-    category: example
-    settings: environment
-    output: [stdout-json, http-post]
+    category: security
+    observationPoint: home
+    settings: usp
+    output: [usp-parameters, usp-event]
   implementations:
     - execution: container
       language: rust
@@ -20,16 +21,27 @@ spec:
   footprint:
     # Declared limits. Measured values belong in compatibility records.
     binaryBytesMax: 1000000
-    memoryBytesMax: 4194304
+    memoryBytesMax: 8388608
     processes: 1
-    persistentWrites: none
+    # The settings a Controller wrote, rewritten on each change.
+    persistentWrites: settings
   requires:
     # Names from features.yaml in github.com/cpecontainers/index.
     # required: the app does nothing useful without it.
     # optional: one feature is unavailable without it, named in "without".
-    - feature: network
+    - feature: usp-broker
+      level: required
+    - feature: usp-broker-agent-socket
+      level: required
+    - feature: host-network
       level: optional
-      without: Nothing is delivered to a collector.
-    - feature: wan-egress-http
+      without: The gateway has to answer for its connection table over USP, as prplOS does with RetrieveFlows().
+    - feature: hosts-table
       level: optional
-      without: Nothing is delivered to a collector.
+      without: Devices come from the ARP table, IPv4 only and without names.
+    - feature: tr181-hosts-accesscontrol
+      level: optional
+      without: Nothing is blocked, except on RDK-B, which has its own table. Detection is unaffected.
+    - feature: persistent-storage
+      level: optional
+      without: The Controller writes the settings again after the app is updated.

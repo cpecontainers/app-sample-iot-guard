@@ -1,0 +1,96 @@
+apiVersion: cpecontainers.io/v1alpha1
+kind: CompatibilityRecords
+records:
+  - appVersion: 0.1.0
+    date: 2026-12-27
+    firmware:
+      name: prplOS
+      version: 5.2.1
+      build: r0+32319-24d86c7a82
+      architecture: x86-64
+      target: emulated
+    executionEnvironment: generic (lxc:5.0.3)
+    evidence:
+      tier: reproduced
+      harness: https://github.com/ispx-limited/cpe-labs
+      procedure: https://github.com/cpecontainers/app-template/blob/main/docs/testing.md
+    result: pass
+    measured:
+      memoryBytes: 1152000
+    checks:
+      - name: install
+        result: pass
+        note: The image, with the USP Broker's sockets bound in. No network argument and no privilege.
+      - name: detection
+        result: pass
+        note: A device on the LAN opened 700 TCP and 700 UDP connections to addresses it had not looked up, and all 1,400 were counted. Read with ConnectionTrackingQuery.RetrieveFlows(), whose answer came back empty above about 207 KB, and whose SourceIP filter found nothing for a device in the home.
+      - name: usp-event
+        result: pass
+        note: Anomaly!, DeviceBlocked! and DeviceReleased! reached a subscribed Controller's broker over MQTT.
+      - name: auto-block
+        result: pass
+        note: A scanning device lost the internet about two seconds after its scan began and had it back when the block expired. A row in Device.Hosts.AccessControl. A device in NeverBlock stayed online, and was blocked in the middle of an attack when taken off the list. The table takes one row for each MAC address.
+      - name: uninstall
+        result: pass
+        note: Uninstalled with a device blocked, the app removed its row and the device was back online.
+  - appVersion: 0.1.0
+    date: 2026-12-27
+    firmware:
+      name: OpenWrt
+      version: 24.10.8
+      build: r29233-443ec4032a, iopsys feed df9cd368
+      architecture: x86-64
+      target: emulated
+    executionEnvironment: crun (swmodd)
+    evidence:
+      tier: reproduced
+      harness: https://github.com/ispx-limited/cpe-labs
+      procedure: https://github.com/cpecontainers/app-template/blob/main/docs/testing.md
+    result: pass
+    measured:
+      memoryBytes: 780000
+    checks:
+      - name: install
+        result: pass
+        note: The bundle tar, whose config.json has no network namespace, so the app is on the gateway's network. Needs a cpe-labs harness that leaves the ping sysctl out for such an app, added after 0.25.0. An app installed from an image has a network of its own, where the connection table is empty.
+      - name: detection
+        result: pass
+        note: Read from /proc/net/nf_conntrack with no added capability.
+      - name: auto-block
+        result: pass
+        note: A row in Device.Hosts.AccessControl., released when the block expired.
+      - name: uninstall
+        result: pass
+        note: Uninstalled with a device blocked, the app removed its row and the device was back online.
+  - appVersion: 0.1.0
+    date: 2026-12-27
+    firmware:
+      name: RDK-B
+      version: 2026Q1
+      build: rdk-generic-broadband-image-armefi64 20261210003214, cpe-labs patches to dsm and usp-pa
+      architecture: aarch64
+      target: emulated
+    executionEnvironment: Dobby (dsm)
+    evidence:
+      tier: reproduced
+      harness: https://github.com/ispx-limited/cpe-labs
+      procedure: https://github.com/cpecontainers/app-template/blob/main/docs/testing.md
+    result: pass
+    measured:
+      memoryBytes: 716800
+    checks:
+      - name: install
+        result: pass
+        note: The bundle tar, which asks for no network of its own. A bundle that asks for Dobby's NAT networking sees only its own connections.
+      - name: detection
+        result: pass
+        note: Read from /proc/net/nf_conntrack with no added capability.
+      - name: usp-event
+        result: pass
+        note: Anomaly! reached a subscribed Controller's broker over MQTT about a second after a scan began.
+      - name: auto-block
+        result: pass
+        note: A ManagedDevices row in the gateway's parental control, released when the block expired.
+      - name: uninstall
+        result: pass
+        note: This Dobby kills an app about a second after asking it to stop. The app's one message to remove its rows went out in time, and the device was back online.

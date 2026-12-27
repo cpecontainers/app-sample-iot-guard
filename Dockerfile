@@ -3,7 +3,7 @@
 # Static musl builds for every target architecture, cross-compiled on the
 # build host with cargo-zigbuild, then a scratch image per platform:
 #
-#   docker buildx build --platform linux/arm/v7,linux/arm64,linux/amd64,linux/mips64 -t app .
+#   docker buildx build --platform linux/arm/v7,linux/arm64,linux/amd64,linux/mips64 -t iot-guard .
 #   docker build --target binaries -o out .     # just the binaries
 #   docker build --target test-mips64 .         # the tests, run as mips64
 FROM --platform=$BUILDPLATFORM rust:1.94-slim-bookworm AS build
@@ -32,11 +32,11 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     set -e; mkdir -p /out; \
     for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf; do \
       cargo zigbuild --locked --release --target "$t"; \
-      cp "target/$t/release/app" "/out/app-$t"; \
+      cp "target/$t/release/iot-guard" "/out/iot-guard-$t"; \
     done; \
     t=mips64-unknown-linux-muslabi64; \
     cargo "+$MIPS64_NIGHTLY" build --locked --release --target "$t" -Zbuild-std=std,panic_abort; \
-    cp "target/$t/release/app" "/out/app-$t"; \
+    cp "target/$t/release/iot-guard" "/out/iot-guard-$t"; \
     ls -l /out
 
 # The tests on a big-endian CPU, under qemu: /proc and network byte
@@ -60,8 +60,8 @@ RUN case "$TARGETARCH$TARGETVARIANT" in \
       armv7) t=armv7-unknown-linux-musleabihf ;; \
       mips64) t=mips64-unknown-linux-muslabi64 ;; \
       *) echo "unsupported $TARGETARCH$TARGETVARIANT" >&2; exit 1 ;; \
-    esac; cp "/out/app-$t" /app
+    esac; cp "/out/iot-guard-$t" /iot-guard
 
 FROM scratch
-COPY --from=pick /app /usr/bin/app
-ENTRYPOINT ["/usr/bin/app"]
+COPY --from=pick /iot-guard /usr/bin/iot-guard
+ENTRYPOINT ["/usr/bin/iot-guard"]

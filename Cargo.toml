@@ -1,9 +1,9 @@
 [package]
-name = "app"
+name = "iot-guard"
 version = "0.0.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "A starting point for an app that runs on a broadband gateway"
+description = "Spots a device in the home that starts scanning, flooding or contacting far more addresses than it usually does, and reports it over USP."
 publish = false
 
 [dependencies]

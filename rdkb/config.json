@@ -12,12 +12,11 @@
       "additionalGids": []
     },
     "args": [
-      "/usr/bin/app"
+      "/usr/bin/iot-guard"
     ],
     "cwd": "/",
     "env": [
-      "PATH=/usr/bin",
-      "APP_INTERVAL_SECONDS=60"
+      "PATH=/usr/bin"
     ],
     "capabilities": {
       "bounding": [
@@ -59,7 +58,7 @@
     "path": "rootfs",
     "readonly": true
   },
-  "hostname": "app",
+  "hostname": "iot-guard",
   "mounts": [
     {
       "destination": "/tmp",
@@ -99,6 +98,16 @@
       "options": [
         "nosuid",
         "noexec",
+        "nodev"
+      ]
+    },
+    {
+      "destination": "/var/run/usp",
+      "type": "bind",
+      "source": "/var/run/usp",
+      "options": [
+        "rbind",
+        "nosuid",
         "nodev"
       ]
     }
