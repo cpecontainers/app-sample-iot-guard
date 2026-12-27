@@ -23,13 +23,13 @@ records:
         note: The image, with the USP Broker's sockets bound in. No network argument and no privilege.
       - name: detection
         result: pass
-        note: A device on the LAN opened 700 TCP and 700 UDP connections to addresses it had not looked up, and all 1,400 were counted. Read with ConnectionTrackingQuery.RetrieveFlows(), whose answer came back empty above about 207 KB, and whose SourceIP filter found nothing for a device in the home.
+        note: All 1,400 connections a LAN device opened, half TCP and half UDP and with no DNS lookups, were counted. Read with RetrieveFlows(), whose answers above about 207 KB came back empty.
       - name: usp-event
         result: pass
         note: Anomaly!, DeviceBlocked! and DeviceReleased! reached a subscribed Controller's broker over MQTT.
       - name: auto-block
         result: pass
-        note: A scanning device lost the internet about two seconds after its scan began and had it back when the block expired. A row in Device.Hosts.AccessControl. A device in NeverBlock stayed online, and was blocked in the middle of an attack when taken off the list. The table takes one row for each MAC address.
+        note: A row in Device.Hosts.AccessControl., which takes one for each MAC address. A scanning device was offline in about two seconds and back when the block expired. One in NeverBlock stayed online.
       - name: uninstall
         result: pass
         note: Uninstalled with a device blocked, the app removed its row and the device was back online.
@@ -52,7 +52,7 @@ records:
     checks:
       - name: install
         result: pass
-        note: The bundle tar, whose config.json has no network namespace, so the app is on the gateway's network. Needs a cpe-labs harness that leaves the ping sysctl out for such an app, added after 0.25.0. An app installed from an image has a network of its own, where the connection table is empty.
+        note: The bundle tar, which puts the app on the gateway's network. Installed from the image it has a network of its own and sees nothing. Needs a cpe-labs harness newer than 0.25.0.
       - name: detection
         result: pass
         note: Read from /proc/net/nf_conntrack with no added capability.
@@ -67,7 +67,7 @@ records:
     firmware:
       name: RDK-B
       version: 2026Q1
-      build: rdk-generic-broadband-image-armefi64 20261210003214, cpe-labs patches to dsm and usp-pa
+      build: rdk-generic-broadband-image-armefi64 20261210003214, cpe-labs patches
       architecture: aarch64
       target: emulated
     executionEnvironment: Dobby (dsm)
