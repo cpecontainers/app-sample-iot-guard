@@ -94,3 +94,6 @@ records:
       - name: uninstall
         result: pass
         note: This Dobby kills an app about a second after asking it to stop. The app's one message to remove its rows went out in time, and the device was back online.
+      - name: reboot
+        result: fail
+        note: After a reboot this firmware leaves every app installed and idle. SetRequestedState(RequestedState=Active) starts it.
